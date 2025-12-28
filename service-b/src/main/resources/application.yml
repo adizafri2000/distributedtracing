@@ -1,0 +1,19 @@
+server:
+  port: 8082
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0   # trace everything (learning mode)
+
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+
+spring:
+  application:
+    name: service-b
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

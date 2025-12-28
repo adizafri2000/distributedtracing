@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+
+  service-a:
+    build:
+      context: .
+      dockerfile: service-a/Dockerfile
+    container_name: service-a
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_APPLICATION_NAME=service-a
+      - SERVICE_B_URL=http://service-b:8082
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    depends_on:
+      - zipkin
+      - service-b
+
+  service-b:
+    build:
+      context: .
+      dockerfile: service-b/Dockerfile
+    container_name: service-b
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_APPLICATION_NAME=service-b
+      - SERVICE_C_HOST=service-c
+      - SERVICE_C_PORT=7000
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    depends_on:
+      - zipkin
+      - service-c
+
+  service-c:
+    build:
+      context: .
+      dockerfile: service-c/Dockerfile
+    container_name: service-c
+    ports:
+      - "8083:8083"
+      - "7000:7000"
+    environment:
+      - SPRING_APPLICATION_NAME=service-c
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    depends_on:
+      - zipkin

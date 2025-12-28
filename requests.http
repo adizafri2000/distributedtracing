@@ -1,0 +1,3 @@
+### Get Trace Chain
+GET http://localhost:8081/a
+Accept: application/json
