@@ -1,0 +1,5 @@
+### Jaeger Demo – Trace Chain
+# Sends a request to Service A which calls Service B (HTTP) which calls Service C (RSocket).
+# After running this request, open http://localhost:16686 to view the trace in Jaeger UI.
+GET http://localhost:8081/a
+Accept: application/json

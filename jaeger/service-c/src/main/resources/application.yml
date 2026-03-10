@@ -1,0 +1,31 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: service-c
+  rsocket:
+    server:
+      port: 7000   # RSocket TCP server port (Service B connects here)
+
+# ---------------------------------------------------------------------------
+# Tracing configuration
+#
+# Uses OTLP/HTTP to export spans to Jaeger.
+# The endpoint is overridden in Docker via the MANAGEMENT_OTLP_TRACING_ENDPOINT
+# environment variable (see docker-compose.yml).
+# ---------------------------------------------------------------------------
+management:
+  tracing:
+    sampling:
+      probability: 1.0   # trace every request (ideal for learning / demos)
+
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces   # overridden in Docker via env var
+
+# Include traceId and spanId in every log line so you can correlate logs with
+# the traces shown in the Jaeger UI.
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

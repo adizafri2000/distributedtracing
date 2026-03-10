@@ -1,0 +1,33 @@
+server:
+  port: 8081
+
+# ---------------------------------------------------------------------------
+# Tracing configuration
+#
+# Spring Boot Actuator auto-configures an OTLP span exporter when it detects
+# the opentelemetry-exporter-otlp jar on the classpath AND this property is set.
+#
+# Compare with the Zipkin demo which uses:
+#   management.zipkin.tracing.endpoint: http://localhost:9411/api/v2/spans
+#
+# The OTLP/HTTP endpoint exposed by Jaeger all-in-one is /v1/traces on port 4318.
+# When running in Docker the host name is the service name defined in docker-compose.yml.
+# ---------------------------------------------------------------------------
+management:
+  tracing:
+    sampling:
+      probability: 1.0   # trace every request (ideal for learning / demos)
+
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces   # overridden in Docker via env var
+
+spring:
+  application:
+    name: service-a
+
+# Include traceId and spanId in every log line so you can correlate logs with
+# the traces shown in the Jaeger UI.
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

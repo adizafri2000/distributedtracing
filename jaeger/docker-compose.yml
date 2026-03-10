@@ -1,0 +1,93 @@
+version: '3.8'
+
+# Jaeger Distributed Tracing Demo
+#
+# This compose file starts the Jaeger all-in-one container plus three Spring Boot
+# services.  Each service exports OpenTelemetry spans to Jaeger using the OTLP
+# (OpenTelemetry Protocol) over HTTP on port 4318.
+#
+# Compare with the root-level docker-compose.yml which uses Zipkin instead.
+#
+# How it differs from the Zipkin demo:
+#   - 'zipkin' service replaced by 'jaeger' (all-in-one image)
+#   - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT replaced by MANAGEMENT_OTLP_TRACING_ENDPOINT
+#   - Jaeger UI is on port 16686 (Zipkin uses 9411)
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Jaeger – all-in-one image bundles the collector, query service and UI.
+  # Ports used by this demo:
+  #   4318  – OTLP/HTTP receiver  (services send spans here)
+  #   16686 – Jaeger Web UI       (open in browser to explore traces)
+  # ---------------------------------------------------------------------------
+  jaeger:
+    image: jaegertracing/all-in-one:1.57
+    container_name: jaeger
+    environment:
+      # Tell Jaeger to accept OTLP traces over HTTP
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "4318:4318"    # OTLP/HTTP receiver
+      - "4317:4317"    # OTLP/gRPC receiver (exposed for reference)
+
+  # ---------------------------------------------------------------------------
+  # Service A – HTTP REST entry point
+  # Receives GET /a, calls Service B via HTTP, and returns a nested response.
+  # ---------------------------------------------------------------------------
+  service-a:
+    build:
+      context: .
+      dockerfile: service-a/Dockerfile
+    container_name: jaeger-service-a
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_APPLICATION_NAME=service-a
+      - SERVICE_B_URL=http://service-b:8082
+      # OTLP endpoint inside the Docker network (container name 'jaeger')
+      - MANAGEMENT_OTLP_TRACING_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - jaeger
+      - service-b
+
+  # ---------------------------------------------------------------------------
+  # Service B – HTTP + RSocket client
+  # Receives GET /b, calls Service C via RSocket TCP, and returns a nested response.
+  # ---------------------------------------------------------------------------
+  service-b:
+    build:
+      context: .
+      dockerfile: service-b/Dockerfile
+    container_name: jaeger-service-b
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_APPLICATION_NAME=service-b
+      - SERVICE_C_HOST=service-c
+      - SERVICE_C_PORT=7000
+      # OTLP endpoint inside the Docker network
+      - MANAGEMENT_OTLP_TRACING_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - jaeger
+      - service-c
+
+  # ---------------------------------------------------------------------------
+  # Service C – RSocket server (leaf service)
+  # Handles RSocket route 'c-rpc', returns a TraceResponse with its traceId.
+  # ---------------------------------------------------------------------------
+  service-c:
+    build:
+      context: .
+      dockerfile: service-c/Dockerfile
+    container_name: jaeger-service-c
+    ports:
+      - "8083:8083"
+      - "7000:7000"
+    environment:
+      - SPRING_APPLICATION_NAME=service-c
+      # OTLP endpoint inside the Docker network
+      - MANAGEMENT_OTLP_TRACING_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - jaeger
